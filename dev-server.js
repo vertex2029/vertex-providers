@@ -29,8 +29,10 @@ class DevServer {
       }),
     );
 
-    // Serve static files from dist directory
+    // Serve static files from dist directory, site UI, and provider icons
     this.app.use("/dist", express.static(this.distDir));
+    this.app.use("/site", express.static(path.join(this.currentDir, "site")));
+    this.app.use("/assets", express.static(path.join(this.currentDir, "assets")));
 
     // JSON parsing
     this.app.use(express.json());
@@ -52,6 +54,16 @@ class DevServer {
         res.sendFile(manifestPath);
       } else {
         res.status(404).json({ error: "Manifest not found. Run build first." });
+      }
+    });
+
+    // Serve urls.json
+    this.app.get("/urls.json", (req, res) => {
+      const urlsPath = path.join(this.currentDir, "urls.json");
+      if (fs.existsSync(urlsPath)) {
+        res.sendFile(urlsPath);
+      } else {
+        res.status(404).json({ error: "urls.json not found." });
       }
     });
 

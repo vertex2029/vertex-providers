@@ -13,6 +13,7 @@ const rootDir = path.join(__dirname, "..", "..");
 
 const rebrandRules = {
   "manifest.json": [[UPSTREAM_SLUG, TARGET_SLUG]],
+  "manifest-nsfw.json": [[UPSTREAM_SLUG, TARGET_SLUG]],
   "providers/getBaseUrl.ts": [[UPSTREAM_SLUG, TARGET_SLUG]],
   "providers/durbinLive/api.ts": [[UPSTREAM_SLUG, TARGET_SLUG]],
   "tests/provider-build-metadata.test.js": [
@@ -85,6 +86,53 @@ function syncFile(srcRoot, relPath, summary) {
   fs.writeFileSync(dstFile, srcBuffer);
 }
 
+function readJsonArray(filePath) {
+  if (!fs.existsSync(filePath)) return [];
+  const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+  return Array.isArray(parsed) ? parsed : [];
+}
+
+function syncManifests(srcRoot, summary) {
+  const manifestFiles = ["manifest.json", "manifest-nsfw.json"];
+  const upstreamByFile = new Map();
+  const upstreamValues = new Set();
+
+  for (const file of manifestFiles) {
+    const srcPath = path.join(srcRoot, file);
+    if (!fs.existsSync(srcPath)) continue;
+    const raw = applyRebrand(file, fs.readFileSync(srcPath, "utf8"));
+    const entries = JSON.parse(raw);
+    upstreamByFile.set(file, entries);
+    for (const entry of entries) {
+      if (entry && entry.value) upstreamValues.add(entry.value);
+    }
+  }
+
+  for (const [file, entries] of upstreamByFile.entries()) {
+    const dstPath = path.join(rootDir, file);
+    const localEntries = readJsonArray(dstPath);
+    const customLocal = localEntries.filter(
+      (entry) =>
+        entry &&
+        entry.value &&
+        !upstreamValues.has(entry.value) &&
+        fs.existsSync(path.join(rootDir, "providers", entry.value)),
+    );
+    const merged = [...entries, ...customLocal];
+    const nextContent = `${JSON.stringify(merged, null, 2)}\n`;
+    const nextBuffer = Buffer.from(nextContent, "utf8");
+
+    if (fs.existsSync(dstPath)) {
+      const prevBuffer = fs.readFileSync(dstPath);
+      if (Buffer.compare(nextBuffer, prevBuffer) === 0) continue;
+      summary.updated.push(file);
+    } else {
+      summary.added.push(file);
+    }
+    fs.writeFileSync(dstPath, nextBuffer);
+  }
+}
+
 function main() {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vega-sync-"));
   const summary = { added: [], updated: [] };
@@ -105,7 +153,9 @@ function main() {
       }
     }
 
-    for (const rootFile of ["manifest.json", "urls.json"]) {
+    syncManifests(tmpDir, summary);
+
+    for (const rootFile of ["urls.json", "build-bundled.js"]) {
       syncFile(tmpDir, rootFile, summary);
     }
 

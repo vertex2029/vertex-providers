@@ -8,6 +8,7 @@ on:
     paths:
       - "providers/**"
       - "manifest.json"
+      - "manifest-nsfw.json"
       - "build-bundled.js"
       - "provider-build-metadata.js"
       - "package.json"
@@ -53,14 +54,17 @@ jobs:
         run: |
           node -e '
             const fs = require("fs");
-            const manifest = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
-            if (!Array.isArray(manifest)) throw new Error("manifest.json must be an array");
-            for (const entry of manifest) {
-              if (!entry.value || !entry.version) {
-                throw new Error("Every manifest entry requires value and version");
+            for (const file of ["manifest.json", "manifest-nsfw.json"]) {
+              if (file === "manifest-nsfw.json" && !fs.existsSync(file)) continue;
+              const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+              if (!Array.isArray(manifest)) throw new Error(`${file} must be an array`);
+              for (const entry of manifest) {
+                if (!entry.value || !entry.version) {
+                  throw new Error(`Every ${file} entry requires value and version`);
+                }
               }
+              console.log("Validated", manifest.length, file, "entries.");
             }
-            console.log("Validated", manifest.length, "Vertex manifest entries.");
           '
           node --test tests/provider-build-metadata.test.js
 

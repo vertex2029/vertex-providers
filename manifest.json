@@ -18,6 +18,15 @@
     "hasSettings": true
   },
   {
+    "display_name": "CNCVerse",
+    "value": "cncverse",
+    "version": "1.7",
+    "icon": "https://cdn.jsdelivr.net/gh/vertex2029/vertex-providers@main/assets/cncverse.png",
+    "type": "global",
+    "disabled": false,
+    "hasSettings": true
+  },
+  {
     "display_name": "MoviesDrive",
     "value": "drive",
     "version": "2.30",
@@ -182,7 +191,7 @@
   {
     "display_name": "Zeefliz",
     "value": "zeefliz",
-    "version": "1.40",
+    "version": "1.41",
     "icon": "https://cdn.jsdelivr.net/gh/vertex2029/vertex-providers@main/assets/zeefliz.jpg",
     "type": "global",
     "disabled": false,
@@ -428,7 +437,7 @@
     "icon": "https://cdn.jsdelivr.net/gh/vertex2029/vertex-providers@main/assets/anikoto.png",
     "display_name": "Anikoto",
     "value": "anikoto",
-    "version": "2.1",
+    "version": "2.3",
     "type": "anime",
     "disabled": false
   },
@@ -589,12 +598,12 @@
     "disabled": false
   },
   {
-    "display_name": "CNCVerse Bridge",
-    "value": "cncverse",
+    "display_name": "Joysporn",
+    "value": "joysporn",
     "version": "1.0",
-    "icon": "https://cdn.jsdelivr.net/gh/vertex2029/vertex-providers@main/assets/cncverse.png",
+    "icon": "hhttps://joysporn.com/",
     "type": "global",
     "disabled": false,
-    "hasSettings": true
+    "adult": true
   }
 ]

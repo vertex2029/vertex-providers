@@ -50,7 +50,7 @@ jobs:
 
           git config user.name "Vertex Providers Bot"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add assets/ providers/ tests/ docs/ manifest.json urls.json dist/
+          git add assets/ providers/ tests/ docs/ manifest.json manifest-nsfw.json urls.json build-bundled.js dist/
           if git diff --cached --quiet; then
             echo "No tracked provider/asset/dist changes to commit."
             exit 0

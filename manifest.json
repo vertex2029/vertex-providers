@@ -596,14 +596,5 @@
     "icon": "https://cdn.jsdelivr.net/gh/vertex2029/vertex-providers@main/assets/kartoons.png",
     "type": "anime",
     "disabled": false
-  },
-  {
-    "display_name": "Joysporn",
-    "value": "joysporn",
-    "version": "1.0",
-    "icon": "hhttps://joysporn.com/",
-    "type": "global",
-    "disabled": false,
-    "adult": true
   }
 ]

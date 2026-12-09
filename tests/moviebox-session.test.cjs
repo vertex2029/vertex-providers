@@ -8,6 +8,7 @@ function load(){
  const module={exports:{}};
  new Function('module','exports','require',code)(module,module.exports,key=>{
   if(key==='./utils')return {decodeLink:JSON.parse,getProviderBaseUrl:async()=> 'https://officialmoviebox.com',absoluteUrl:(base,value)=>new URL(value,base).href};
+  if(key==='./playCrypto')return {fetchPlayV2:(apiBase,params,headers,ctx,signal)=>ctx.axios.get(`${apiBase}/wefeed-h5api-bff/subject/play?${params}`,{headers,signal})};
   if(key==='../providerErrors')return {throwProviderError:(_p,_o,e)=>{throw e;}};
   throw Error('Unexpected import '+key);
  });

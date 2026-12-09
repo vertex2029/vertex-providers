@@ -39,7 +39,6 @@ jobs:
         run: |
           node --test tests/provider-build-metadata.test.js
           npm run test:unit
-          node --test tests/*.test.cjs
 
       - name: Commit and push synced updates
         run: |

@@ -25,5 +25,14 @@
     "type": "global",
     "disabled": false,
     "adult": true
+  },
+  {
+    "display_name": "Joysporn",
+    "value": "joysporn",
+    "version": "1.0",
+    "icon": "https://joysporn.com/favicon.png",
+    "type": "global",
+    "disabled": false,
+    "adult": true
   }
 ]

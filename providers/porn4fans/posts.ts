@@ -1,6 +1,16 @@
 import type { Post, ProviderContext } from "../types";
 import { throwProviderError } from "../providerErrors";
-import { BASE_URL, getWithRetry } from "./request";
+
+export const BASE_URL = "https://www.porn4fans.com";
+
+export const REQUEST_HEADERS: Record<string, string> = {
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  Accept:
+    "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+  "Accept-Language": "en-US,en;q=0.9",
+  Referer: `${BASE_URL}/`,
+};
 
 type PostRequest = {
   filter?: string;
@@ -22,7 +32,10 @@ async function fetchPosts(
   providerContext: ProviderContext,
 ): Promise<Post[]> {
   const { axios, cheerio } = providerContext;
-  const { data } = await getWithRetry<string>(url, axios, signal);
+  const { data } = await axios.get<string>(url, {
+    headers: REQUEST_HEADERS,
+    signal,
+  });
   const $ = cheerio.load(data || "");
   const posts = new Map<string, Post>();
 

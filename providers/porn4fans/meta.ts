@@ -1,6 +1,6 @@
 import type { Info, ProviderContext } from "../types";
 import { throwProviderError } from "../providerErrors";
-import { getWithRetry } from "./request";
+import { REQUEST_HEADERS } from "./posts";
 
 function extractField(html: string, key: string): string {
   const match = html.match(new RegExp(`${key}:\\s*'([^']*)'`));
@@ -18,7 +18,10 @@ export async function getMeta({
 }): Promise<Info> {
   try {
     const { axios, cheerio } = providerContext;
-    const { data } = await getWithRetry<string>(link, axios, signal);
+    const { data } = await axios.get<string>(link, {
+      headers: REQUEST_HEADERS,
+      signal,
+    });
     const html = data || "";
     const $ = cheerio.load(html);
     const meta = (property: string) =>

@@ -1,6 +1,6 @@
 import type { ProviderContext, Stream } from "../types";
 import { throwProviderError } from "../providerErrors";
-import { BASE_URL, getWithRetry, REQUEST_HEADERS } from "./request";
+import { BASE_URL, REQUEST_HEADERS } from "./posts";
 
 type Candidate = {
   url: string;
@@ -47,7 +47,10 @@ export async function getStream({
 }): Promise<Stream[]> {
   try {
     const { axios } = providerContext;
-    const { data } = await getWithRetry<string>(link, axios, signal);
+    const { data } = await axios.get<string>(link, {
+      headers: REQUEST_HEADERS,
+      signal,
+    });
     const candidates = extractCandidates(data || "");
     const headers = {
       "User-Agent": REQUEST_HEADERS["User-Agent"],

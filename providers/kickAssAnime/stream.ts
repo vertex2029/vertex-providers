@@ -1,25 +1,19 @@
 import { ProviderContext, Stream, TextTracks } from "../types";
-
-const BASE_URL = "https://kaa.lt";
-
-const defaultHeaders = {
-  "User-Agent":
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36",
-  Accept: "application/json, text/plain, */*",
-};
+import { parseHlsDownloadOptions } from "../hlsDownloadOptions";
+import { KAA_HEADERS as defaultHeaders, resolveKaaBaseUrl } from "./baseUrl";
 
 function fixUrl(rawUrl: string, baseUrl: string): string {
   let trimmed = rawUrl.trim();
   if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
     trimmed = trimmed.replace(/^(https?:)\/\/+/, "$1//");
   } else if (trimmed.startsWith("//")) {
-    trimmed = "https:" + trimmed;
+    trimmed = "https://" + trimmed.replace(/^\/+/, "");
   } else if (trimmed.startsWith("/")) {
     try {
       const u = new URL(baseUrl);
       trimmed = `${u.origin}${trimmed}`;
     } catch {
-      trimmed = `${BASE_URL}${trimmed}`;
+      trimmed = `${baseUrl}${trimmed}`;
     }
   }
   return trimmed;
@@ -27,6 +21,7 @@ function fixUrl(rawUrl: string, baseUrl: string): string {
 
 export const getStream = async function ({
   link,
+  signal,
   providerContext,
 }: {
   link: string;
@@ -35,6 +30,7 @@ export const getStream = async function ({
   providerContext: ProviderContext;
 }): Promise<Stream[]> {
   const { axios } = providerContext;
+  const kaaBaseUrl = await resolveKaaBaseUrl(axios, signal);
 
   let epApiUrl = link;
   let epParsed: { slug?: string; epNum?: string; epSlug?: string; lang?: string } | null = null;
@@ -47,8 +43,8 @@ export const getStream = async function ({
       const epSlug = parsed.epSlug;
       const num = epNum || "1";
       epApiUrl = epSlug
-        ? `${BASE_URL}/api/show/${slug}/episode/ep-${num}-${epSlug}`
-        : `${BASE_URL}/api/show/${slug}/episode/ep-${num}`;
+        ? `${kaaBaseUrl}/api/show/${slug}/episode/ep-${num}-${epSlug}`
+        : `${kaaBaseUrl}/api/show/${slug}/episode/ep-${num}`;
     } catch {
       // keep as link
     }
@@ -56,15 +52,15 @@ export const getStream = async function ({
 
   let servers: { name: string; src: string }[] = [];
   try {
-    const srvRes = await axios.get(epApiUrl, { headers: defaultHeaders });
+    const srvRes = await axios.get(epApiUrl, { headers: defaultHeaders, signal });
     servers = srvRes.data?.servers || [];
 
     if (servers.length === 0 && epParsed?.slug && epParsed.lang && epParsed.lang !== "ja-JP") {
       try {
         const num = epParsed.epNum || "1";
         const jaRes = await axios.get(
-          `${BASE_URL}/api/show/${epParsed.slug}/episodes?page=1&lang=ja-JP`,
-          { headers: defaultHeaders }
+          `${kaaBaseUrl}/api/show/${epParsed.slug}/episodes?page=1&lang=ja-JP`,
+          { headers: defaultHeaders, signal }
         );
         const jaEps = jaRes.data?.result || [];
         const matching = jaEps.find(
@@ -72,8 +68,8 @@ export const getStream = async function ({
         );
         if (matching?.slug) {
           const fallbackRes = await axios.get(
-            `${BASE_URL}/api/show/${epParsed.slug}/episode/ep-${num}-${matching.slug}`,
-            { headers: defaultHeaders }
+            `${kaaBaseUrl}/api/show/${epParsed.slug}/episode/ep-${num}-${matching.slug}`,
+            { headers: defaultHeaders, signal }
           );
           servers = fallbackRes.data?.servers || [];
         }
@@ -98,12 +94,13 @@ export const getStream = async function ({
       if (src.includes("/cat-player/vast")) {
         src = src.replace("/cat-player/vast", "/cat-player/player");
       }
-      const playerUrl = fixUrl(src, BASE_URL);
+      const playerUrl = fixUrl(src, kaaBaseUrl);
       const playerRes = await axios.get(playerUrl, {
         headers: {
           ...defaultHeaders,
-          Referer: `${BASE_URL}/`,
+          Referer: `${kaaBaseUrl}/`,
         },
+        signal,
       });
 
       const html = typeof playerRes.data === "string" ? playerRes.data : JSON.stringify(playerRes.data);
@@ -123,7 +120,7 @@ export const getStream = async function ({
         try {
           origin = new URL(playerUrl).origin;
         } catch {
-          origin = BASE_URL;
+          origin = kaaBaseUrl;
         }
 
         const hlsHeaders: Record<string, string> = {
@@ -156,40 +153,42 @@ export const getStream = async function ({
         }
 
         if (manifestUrl.includes(".m3u8")) {
-          // Add Auto master stream
-          streams.push({
+          const autoStream: Stream = {
             server: `${srv.name} (Auto)`,
             link: manifestUrl,
             type: "m3u8",
             quality: "auto",
             subtitles: subtitles.length > 0 ? subtitles : undefined,
             headers: hlsHeaders,
-          });
+          };
+          streams.push(autoStream);
 
-          // Try fetching master m3u8 to extract sub-streams
+          // Try fetching master m3u8 to populate downloadOptions and sub-streams
           try {
-            const m3u8Res = await axios.get(manifestUrl, { headers: hlsHeaders });
-            const lines = m3u8Res.data.split("\n");
-            const baseUrl = manifestUrl.substring(0, manifestUrl.lastIndexOf("/") + 1);
-
-            for (let i = 0; i < lines.length; i++) {
-              const line = lines[i].trim();
-              if (line.startsWith("#EXT-X-STREAM-INF")) {
-                const resMatch = line.match(/RESOLUTION=\d+x(\d+)/);
-                const quality = resMatch ? `${resMatch[1]}p` : "unknown";
-                const nextLine = lines[i + 1]?.trim();
-                if (nextLine && !nextLine.startsWith("#")) {
-                  const streamUrl = nextLine.startsWith("http") ? nextLine : baseUrl + nextLine;
-                  streams.push({
-                    server: `${srv.name} (${quality})`,
-                    link: streamUrl,
-                    type: "m3u8",
-                    quality,
-                    subtitles: subtitles.length > 0 ? subtitles : undefined,
-                    headers: hlsHeaders,
-                  });
-                }
-              }
+            const m3u8Res = await axios.get(manifestUrl, {
+              headers: hlsHeaders,
+              signal,
+            });
+            const m3u8Text =
+              typeof m3u8Res.data === "string"
+                ? m3u8Res.data
+                : String(m3u8Res.data || "");
+            const { downloadOptions, variants } = parseHlsDownloadOptions(
+              m3u8Text,
+              manifestUrl
+            );
+            if (downloadOptions.length > 1) {
+              autoStream.downloadOptions = downloadOptions;
+            }
+            for (const variant of variants) {
+              streams.push({
+                server: `${srv.name} (${variant.quality})`,
+                link: variant.url,
+                type: "m3u8",
+                quality: variant.quality,
+                subtitles: subtitles.length > 0 ? subtitles : undefined,
+                headers: hlsHeaders,
+              });
             }
           } catch {
             // Master stream is already present in streams list

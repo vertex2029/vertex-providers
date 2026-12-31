@@ -13,6 +13,7 @@ import {
 } from "../aniskip";
 import { EpisodeLink, Info, Link, ProviderContext } from "../types";
 import { throwProviderError } from "../providerErrors";
+import { toValidEpisode, toValidSeason } from "../tracking";
 
 function createCinemetaPayload(
   imdbId: string,
@@ -69,8 +70,12 @@ async function getCinemetaInfo(
         }
       }
 
+      const seasonNum = toValidSeason(video.season);
+      const epNum = toValidEpisode(episode);
       const episodes = seasons.get(video.season) || [];
       episodes.push({
+        ...(seasonNum !== undefined ? { seasonNumber: seasonNum } : {}),
+        ...(epNum !== undefined ? { episodeNumber: epNum } : {}),
         title: formatEpisodeTitle(episode, video.name),
         link: createCinemetaPayload(imdbId, "series", meta, video),
       });
@@ -96,6 +101,7 @@ async function getCinemetaInfo(
         );
       }
       linkList.push({
+        ...(toValidSeason(season) !== undefined ? { seasonNumber: toValidSeason(season) } : {}),
         title: `Season ${season}`,
         directLinks,
       });
@@ -119,6 +125,7 @@ async function getCinemetaInfo(
       synopsis: meta.description || "",
       image: meta.background || meta.poster || "",
       poster: meta.poster || "",
+      isAnime: true,
       imdbId: imdbId || meta.imdb_id || "",
       type,
       linkList,
@@ -191,8 +198,12 @@ async function getKitsuInfo(
         : `Episode ${episode}`;
       const imdbId = video.imdb_id || meta.imdb_id || "";
 
+      const seasonNum = toValidSeason(season);
+      const epNum = toValidEpisode(episode);
       const episodes = seasons.get(season) || [];
       episodes.push({
+        ...(seasonNum !== undefined ? { seasonNumber: seasonNum } : {}),
+        ...(epNum !== undefined ? { episodeNumber: epNum } : {}),
         title: epTitle,
         link: JSON.stringify({
           title: meta.name,
@@ -210,6 +221,12 @@ async function getKitsuInfo(
       seasons.set(season, episodes);
     }
 
+    const totalEpisodes = [...seasons.values()].reduce(
+      (sum, eps) => sum + eps.length,
+      0,
+    );
+    const shouldEnrichBulkSkip = (skipTimings ?? true) && totalEpisodes <= 60;
+
     for (const season of [...seasons.keys()].sort((a, b) => a - b)) {
       let directLinks = seasons.get(season) || [];
       if (directLinks.length === 0) continue;
@@ -225,7 +242,7 @@ async function getKitsuInfo(
         ? JSON.parse(firstWithImdb.link).imdbId
         : meta.imdb_id;
 
-      if (skipTimings ?? true) {
+      if (shouldEnrichBulkSkip) {
         directLinks = await enrichAnimeEpisodesWithSkipTimings(
           directLinks,
           {
@@ -240,6 +257,7 @@ async function getKitsuInfo(
       }
 
       linkList.push({
+        ...(toValidSeason(season) !== undefined ? { seasonNumber: toValidSeason(season) } : {}),
         title: `Season ${season}`,
         directLinks,
       });
@@ -252,6 +270,7 @@ async function getKitsuInfo(
     image: meta.background || meta.poster || "",
     poster: meta.poster || "",
     logo: meta.logo || undefined,
+    isAnime: true,
     imdbId: meta.imdb_id || "",
     type: isMovie ? "movie" : "series",
     tags: meta.genres,
@@ -266,6 +285,19 @@ async function getMalInfo(
   providerContext: ProviderContext,
 ): Promise<Info> {
   let kitsuId = await resolveKitsuIdFromMal(malId, providerContext);
+  // Stable links omit the display title. Only look it up if the direct
+  // mapping failed and we need the existing title-search fallback.
+  if (!kitsuId && !title && /^\d+$/.test(malId)) {
+    try {
+      const page = await providerContext.axios.get(
+        `https://myanimelist.net/anime/${malId}`,
+        { headers: providerContext.commonHeaders, timeout: 6000 },
+      );
+      const $ = providerContext.cheerio.load(page.data);
+      title = $("h1.title-name strong").first().text().trim() ||
+        $('meta[property="og:title"]').attr("content")?.trim();
+    } catch {}
+  }
   if (!kitsuId && title) {
     try {
       const searchRes = await providerContext.axios.get(

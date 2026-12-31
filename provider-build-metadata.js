@@ -6,15 +6,4 @@ function createProviderHeader(entry) {
   }
   return `// @vertex-provider ${entry.value}\n// @vertex-version ${entry.version}\n`;
 }
-function extractManifestProviders(parsed) {
-  const items = Array.isArray(parsed)
-    ? parsed
-    : parsed && Array.isArray(parsed.providers)
-      ? parsed.providers
-      : [];
-  return items.filter(
-    (entry) => entry && !(entry.type === 'source' && !entry.value),
-  );
-}
-
-module.exports = {createProviderHeader, extractManifestProviders};
+module.exports = {createProviderHeader};

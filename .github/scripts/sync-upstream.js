@@ -16,6 +16,10 @@ const rebrandRules = {
   "manifest-nsfw.json": [[UPSTREAM_SLUG, TARGET_SLUG]],
   "providers/getBaseUrl.ts": [[UPSTREAM_SLUG, TARGET_SLUG]],
   "providers/durbinLive/api.ts": [[UPSTREAM_SLUG, TARGET_SLUG]],
+  "provider-build-metadata.js": [
+    ["// @vega-provider", "// @vertex-provider"],
+    ["// @vega-version", "// @vertex-version"],
+  ],
   "tests/provider-build-metadata.test.js": [
     ["// @vega-provider", "// @vertex-provider"],
     ["// @vega-version", "// @vertex-version"],
@@ -155,7 +159,7 @@ function main() {
 
     syncManifests(tmpDir, summary);
 
-    for (const rootFile of ["urls.json", "build-bundled.js"]) {
+    for (const rootFile of ["urls.json", "build-bundled.js", "provider-build-metadata.js"]) {
       syncFile(tmpDir, rootFile, summary);
     }
 

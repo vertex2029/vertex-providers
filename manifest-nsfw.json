@@ -34,14 +34,5 @@
     "type": "global",
     "disabled": false,
     "adult": true
-  },
-  {
-    "display_name": "Porn4Fans",
-    "value": "porn4fans",
-    "version": "1.0",
-    "icon": "https://www.porn4fans.com/favicon-96x96.png?v=1",
-    "type": "global",
-    "disabled": false,
-    "adult": true
   }
 ]

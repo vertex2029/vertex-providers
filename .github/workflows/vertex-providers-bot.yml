@@ -59,6 +59,7 @@ jobs:
               const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
               if (!Array.isArray(manifest)) throw new Error(`${file} must be an array`);
               for (const entry of manifest) {
+                if (entry.type === "source") continue;
                 if (!entry.value || !entry.version) {
                   throw new Error(`Every ${file} entry requires value and version`);
                 }
